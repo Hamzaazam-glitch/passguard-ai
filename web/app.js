@@ -12,6 +12,12 @@ const hibpBadge = document.getElementById("hibp-badge");
 const entropyValue = document.getElementById("entropy-value");
 const crackTimeValue = document.getElementById("crack-time-value");
 const reasonsList = document.getElementById("reasons-list");
+const rtVulnBadge = document.getElementById("rt-vuln-badge");
+const rtVector = document.getElementById("rt-vector");
+const rtGpuFast = document.getElementById("rt-gpu-fast");
+const rtGpuSalted = document.getElementById("rt-gpu-salted");
+const rtGpuKdf = document.getElementById("rt-gpu-kdf");
+const rtBlueFix = document.getElementById("rt-blue-fix");
 
 const modeRandomBtn = document.getElementById("mode-random-btn");
 const modePassphraseBtn = document.getElementById("mode-passphrase-btn");
@@ -65,6 +71,12 @@ function resetAnalyzer() {
   crackTimeValue.textContent = "—";
   reasonsList.innerHTML =
     '<li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, leetspeak, keyboard walks, HIBP breaches, and ML confidence.</li>';
+  setBadge(rtVulnBadge, "Awaiting target", "neutral");
+  rtVector.textContent = "Enter or test a password in the Analyzer above";
+  rtGpuFast.textContent = "—";
+  rtGpuSalted.textContent = "—";
+  rtGpuKdf.textContent = "—";
+  rtBlueFix.textContent = "Blue Team Fix: Use 16+ char CSPRNG keys or 4-word passphrases backed by Argon2id.";
 }
 
 function renderAnalysis(data) {
@@ -130,14 +142,36 @@ async function analyzePassword(password) {
     resetAnalyzer();
     return;
   }
-  const resp = await fetch("/api/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password, check_breach: true }),
-  });
-  if (!resp.ok) return;
-  const data = await resp.json();
-  renderAnalysis(data);
+  const [analyzeResp, rtResp] = await Promise.all([
+    fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, check_breach: true }),
+    }),
+    fetch("/api/redteam", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    }),
+  ]);
+  if (analyzeResp.ok) {
+    renderAnalysis(await analyzeResp.json());
+  }
+  if (rtResp.ok) {
+    renderRedTeam(await rtResp.json());
+  }
+}
+
+function renderRedTeam(rt) {
+  const vuln = rt.vulnerability_level;
+  const tone =
+    vuln === "Critical" || vuln === "High" ? "weak" : vuln === "Moderate" ? "moderate" : "strong";
+  setBadge(rtVulnBadge, vuln, tone);
+  rtVector.textContent = rt.attack_vector;
+  rtGpuFast.textContent = rt.gpu_estimates.fast_unsalted_md5_sha1.time;
+  rtGpuSalted.textContent = rt.gpu_estimates.standard_salted_sha256.time;
+  rtGpuKdf.textContent = rt.gpu_estimates.slow_kdf_bcrypt_argon2.time;
+  rtBlueFix.textContent = `Blue Team Fix: ${rt.blue_team_fix}`;
 }
 
 passwordInput.addEventListener("input", () => {
@@ -165,6 +199,12 @@ document.querySelectorAll(".sample-chip[data-sample]").forEach((btn) => {
     passwordInput.value = sample;
     analyzePassword(sample);
   });
+});
+
+document.getElementById("chip-rt-mutation").addEventListener("click", (e) => {
+  const sample = e.currentTarget.getAttribute("data-rt") || "Password2025!";
+  passwordInput.value = sample;
+  analyzePassword(sample);
 });
 
 function setGeneratorMode(mode) {

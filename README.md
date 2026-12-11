@@ -86,7 +86,35 @@ Start the FastAPI backend and open `http://127.0.0.1:8000` in your browser:
 uvicorn api.server:app --reload --port 8000
 ```
 
-### 4. Run Tests
+### 4. Python SDK & `passguard` CLI
+
+Install PassGuard AI locally as an editable Python package (`pyproject.toml`):
+
+```bash
+pip install -e .
+passguard check "P@ssw0rd"
+passguard gen --length 20
+passguard gen --mode passphrase
+passguard redteam "Password2025!"
+```
+
+### 5. Install Chrome Extension (Load Unpacked)
+
+PassGuard AI ships a zero-tracking Manifest V3 extension inside `extension/` that audits `<input type="password">` fields locally and includes a dark mini-studio popup:
+
+1. Open `chrome://extensions` in Google Chrome or Microsoft Edge.
+2. Enable **Developer mode** (top-right toggle).
+3. Click **Load unpacked** and select `c:\Users\Hamza\Desktop\Passguard-ai\extension\`.
+4. Focus any password input field to see the floating strength pill + 1-click **Generate Strong** button, or click the toolbar icon for the mini-studio popup.
+
+### 6. Red Team Attack Simulator
+
+`core/red_team.py` (and `POST /api/redteam` in the Web Studio) simulates Hashcat-style mutation rules (capitalization, leetspeak, appended years `2020–2026`, `!`, `123`) and compares offline RTX 4090 GPU crack times across:
+- Fast unsalted hashes (`MD5 / SHA-1` @ 100B guesses/sec)
+- Standard salted hashes (`SHA-256` @ 10B guesses/sec)
+- Slow adaptive KDFs (`bcrypt / Argon2id` @ 100K guesses/sec)
+
+### 7. Run Tests
 
 ```bash
 pytest -v
@@ -99,12 +127,21 @@ pytest -v
 ```text
 passguard-ai/
 ├── core/
-│   ├── analyzer.py          # O(1) dictionary, NIST rules, Shannon entropy, crack time
-│   ├── generator.py         # CSPRNG password generator using Python secrets
+│   ├── analyzer.py          # O(1) dictionary, leetspeak, NIST rules, Shannon entropy
+│   ├── breach_checker.py    # Zero-knowledge HIBP k-Anonymity checker
+│   ├── generator.py         # CSPRNG keys & NIST passphrases using Python secrets
 │   ├── ml_model.py          # 5-feature Random Forest classifier + joblib persistence
-│   └── batch_processor.py   # 1,000-password pipeline & CSV benchmark writer
+│   ├── batch_processor.py   # 1,000-password pipeline & CSV benchmark writer
+│   ├── red_team.py          # Hashcat mutation rules & 3-tier GPU crack simulator
+│   └── cli.py               # Installable `passguard` SDK CLI
 ├── api/
 │   └── server.py            # FastAPI endpoints wrapping core/ + static web mount
+├── extension/               # Chrome Extension (Manifest V3)
+│   ├── manifest.json
+│   ├── content.js
+│   ├── popup.html
+│   ├── popup.css
+│   └── popup.js
 ├── web/
 │   ├── index.html           # Dark luxury workbench UI
 │   ├── styles.css           # Obsidian theme & responsive grid

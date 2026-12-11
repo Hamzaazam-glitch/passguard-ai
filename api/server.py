@@ -25,6 +25,7 @@ from core.batch_processor import (
 from core.breach_checker import check_hibp_breach
 from core.generator import generate_passphrase, generate_unique_passwords
 from core.ml_model import load_model, predict_strength, train_model
+from core.red_team import simulate_red_team_attack
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEAK_PATH = BASE_DIR / DEFAULT_WEAK_PATH
@@ -37,6 +38,10 @@ WEB_DIR = BASE_DIR / "web"
 class AnalyzeRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
     check_breach: bool = True
+
+
+class RedTeamRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=256)
 
 
 class GenerateRequest(BaseModel):
@@ -64,7 +69,7 @@ async def lifespan(application: FastAPI):
     yield
 
 
-app = FastAPI(title="PassGuard AI API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="PassGuard AI API", version="3.0.0", lifespan=lifespan)
 
 
 @app.get("/api/health")
@@ -74,7 +79,7 @@ def health() -> dict[str, object]:
     model = getattr(app.state, "model", None)
     return {
         "status": "ok",
-        "version": "2.0.0",
+        "version": "3.0.0",
         "model_loaded": model is not None,
         "dataset_size": len(weak_set),
     }
@@ -103,6 +108,13 @@ def analyze(payload: AnalyzeRequest) -> dict[str, object]:
         "ml_probabilities": ml_res["probabilities"],
         "breach": breach_res,
     }
+
+
+@app.post("/api/redteam")
+def redteam(payload: RedTeamRequest) -> dict[str, object]:
+    """Run defensive Hashcat mutation and RTX 4090 GPU crack-time simulation."""
+    weak_set: set[str] = app.state.weak_set
+    return simulate_red_team_attack(payload.password, weak_set)
 
 
 @app.post("/api/generate")

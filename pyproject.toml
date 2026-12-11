@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "passguard-ai"
+version = "3.0.0"
+description = "Explainable password strength analyzer, CSPRNG generator, HIBP k-Anonymity checker, and Red Team simulator."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+authors = [
+  { name = "Hassan Lodhi" },
+  { name = "Muhammad Ibrahim" },
+  { name = "Abdul Rehman" },
+]
+dependencies = [
+  "scikit-learn>=1.5",
+  "joblib>=1.4",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+passguard = "core.cli:app_cli"
+
+[tool.setuptools.packages.find]
+include = ["core*"]

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "PassGuard AI",
+  "version": "3.0.0",
+  "description": "Local zero-knowledge password strength analyzer and CSPRNG key/passphrase generator.",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PassGuard AI Mini-Studio"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

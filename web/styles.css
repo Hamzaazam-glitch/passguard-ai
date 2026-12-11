@@ -813,6 +813,43 @@ code {
   color: var(--text-muted);
 }
 
+/* Red Team Attack Sim */
+.redteam-panel {
+  margin-top: 20px;
+}
+
+.redteam-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rt-vector-bar {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rt-gpu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.rt-fix-note {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
 /* Section 3: Zero-Knowledge CSV Vault Auditor */
 .drop-zone {
   border: 1.5px dashed var(--border-strong);
@@ -1114,6 +1151,7 @@ a:focus-visible,
   .verdict-row,
   .telemetry-strip,
   .vault-summary,
+  .rt-gpu-grid,
   .benchmark-grid {
     grid-template-columns: 1fr;
   }

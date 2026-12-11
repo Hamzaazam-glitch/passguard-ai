@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PassGuard AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="head">
+    <span class="title">PassGuard AI</span>
+    <span class="tag">MV3 Local</span>
+  </header>
+
+  <section class="card">
+    <label class="label" for="pw-input">Instant Strength Check</label>
+    <div class="input-row">
+      <input id="pw-input" type="password" placeholder="Type password to check..." autocomplete="off" />
+      <button type="button" id="toggle-eye" class="btn-ghost" title="Show/Hide">Show</button>
+    </div>
+    <div class="stats">
+      <span id="score-badge" class="badge neutral">Awaiting input</span>
+      <span id="entropy-readout" class="mono">0.0 bits</span>
+    </div>
+    <p id="findings" class="findings">100% local Web Crypto &amp; Shannon entropy check.</p>
+  </section>
+
+  <section class="card">
+    <div class="mode-row">
+      <button type="button" id="btn-key" class="mode active">CSPRNG Key</button>
+      <button type="button" id="btn-phrase" class="mode">Passphrase</button>
+    </div>
+    <div class="gen-box">
+      <code id="gen-output">Click Generate</code>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-generate" class="btn-primary">Generate</button>
+      <button type="button" id="btn-copy" class="btn-ghost" disabled>Copy</button>
+    </div>
+    <p id="copy-msg" class="copy-msg"></p>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>

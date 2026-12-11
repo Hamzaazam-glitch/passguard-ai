@@ -14,6 +14,7 @@ from .generator import (
     generate_unique_passwords,
 )
 from .ml_model import extract_features, predict_strength, train_model
+from .red_team import simulate_red_team_attack
 
 __all__ = [
     "load_weak_passwords",
@@ -28,4 +29,5 @@ __all__ = [
     "train_model",
     "predict_strength",
     "run_batch_pipeline",
+    "simulate_red_team_attack",
 ]

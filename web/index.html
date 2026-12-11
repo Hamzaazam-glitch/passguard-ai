@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PassGuard AI v2.0 — Password Security &amp; CSPRNG Studio</title>
+  <title>PassGuard AI v3.0 — Password Security, Red Team &amp; CSPRNG Studio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2'%3E%3Cpath d='M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z'/%3E%3Cpath d='M9.5 12.2l1.8 1.8 3.7-3.8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -42,7 +42,7 @@
     <section class="hero reveal is-visible" aria-labelledby="hero-heading">
       <h1 id="hero-heading">Eliminate Weak Passwords with Explainable AI &amp; CSPRNG</h1>
       <p class="hero-copy">
-        PassGuard AI v2.0 combines NIST SP 800-63B rules, leetspeak and keyboard-walk detection, HIBP k-Anonymity breach checks,
+        PassGuard AI v3.0 combines NIST SP 800-63B rules, Hashcat-style Red Team GPU simulation, HIBP k-Anonymity breach checks,
         and a 5-feature Random Forest classifier with Python's cryptographic <code>secrets</code> generator.
       </p>
 
@@ -256,6 +256,48 @@
           </p>
         </article>
       </div>
+
+      <!-- Red Team / Purple Team Attack Simulator Card -->
+      <article class="panel redteam-panel" aria-labelledby="redteam-heading">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <svg class="panel-icon text-crimson" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2l8 4v6c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V6l8-4z" />
+              <path d="M12 8v4" />
+              <path d="M12 16h.01" />
+            </svg>
+            <h3 id="redteam-heading">Red Team Attack Sim (RTX 4090 GPU Benchmark)</h3>
+          </div>
+          <div class="redteam-controls">
+            <button type="button" class="sample-chip" id="chip-rt-mutation" data-rt="Password2025!">Test Password2025!</button>
+            <span class="badge badge-neutral" id="rt-vuln-badge">Awaiting target</span>
+          </div>
+        </div>
+
+        <div class="rt-vector-bar">
+          <span class="verdict-label">Fastest Attack Vector</span>
+          <span class="metric-mono" id="rt-vector">Enter or test a password in the Analyzer above</span>
+        </div>
+
+        <div class="rt-gpu-grid">
+          <div class="verdict-box">
+            <span class="verdict-label">MD5 / SHA-1 (Unsalted · 100B/s)</span>
+            <span class="metric-mono" id="rt-gpu-fast">—</span>
+          </div>
+          <div class="verdict-box">
+            <span class="verdict-label">SHA-256 (Salted · 10B/s)</span>
+            <span class="metric-mono" id="rt-gpu-salted">—</span>
+          </div>
+          <div class="verdict-box">
+            <span class="verdict-label">bcrypt / Argon2id (100K/s)</span>
+            <span class="metric-mono" id="rt-gpu-kdf">—</span>
+          </div>
+        </div>
+
+        <p class="rt-fix-note" id="rt-blue-fix">
+          Blue Team Fix: Use 16+ char CSPRNG keys or 4-word passphrases backed by Argon2id.
+        </p>
+      </article>
     </section>
 
     <!-- Section 3: Zero-Knowledge CSV Vault Auditor -->
@@ -446,7 +488,7 @@
     </section>
 
     <footer id="team" class="footer">
-      <span>PassGuard AI v2.0 · BS Software Engineering Information Security Lab</span>
+      <span>PassGuard AI v3.0 · BS Software Engineering Information Security Lab</span>
       <span>Hassan Lodhi (BSE-25F-620) / Muhammad Ibrahim (BSE-25F-619) / Abdul Rehman (BSE-25F-644)</span>
     </footer>
   </main>
