@@ -1,0 +1,24 @@
+"""PassGuard AI core security engine (Viva-friendly, dependency-light layer)."""
+
+from .analyzer import (
+    analyze_password,
+    calculate_shannon_entropy,
+    estimate_crack_time,
+    load_weak_passwords,
+)
+from .batch_processor import run_batch_pipeline
+from .generator import generate_strong_password, generate_unique_passwords
+from .ml_model import extract_features, predict_strength, train_model
+
+__all__ = [
+    "load_weak_passwords",
+    "calculate_shannon_entropy",
+    "estimate_crack_time",
+    "analyze_password",
+    "generate_strong_password",
+    "generate_unique_passwords",
+    "extract_features",
+    "train_model",
+    "predict_strength",
+    "run_batch_pipeline",
+]
