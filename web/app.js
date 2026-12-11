@@ -1,10 +1,13 @@
+const RING_CIRCUMFERENCE = 2 * Math.PI * 50;
+const SCRAMBLE_GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*";
+
 const passwordInput = document.getElementById("password-input");
 const toggleVisibilityBtn = document.getElementById("toggle-visibility");
 const scoreValue = document.getElementById("score-value");
-const meterTrack = document.getElementById("meter-track");
-const meterFill = document.getElementById("meter-fill");
+const ringProgress = document.getElementById("ring-progress");
 const ruleBadge = document.getElementById("rule-badge");
 const mlBadge = document.getElementById("ml-badge");
+const mlConfFill = document.getElementById("ml-conf-fill");
 const entropyValue = document.getElementById("entropy-value");
 const crackTimeValue = document.getElementById("crack-time-value");
 const reasonsList = document.getElementById("reasons-list");
@@ -17,13 +20,23 @@ const copyBtn = document.getElementById("copy-btn");
 const generatedOutput = document.getElementById("generated-output");
 const genEntropy = document.getElementById("gen-entropy");
 const genCrack = document.getElementById("gen-crack");
-const copyFeedback = document.getElementById("copy-feedback");
 
 const healthDot = document.getElementById("health-dot");
 const healthText = document.getElementById("health-text");
+const toastEl = document.getElementById("toast");
 
 let debounceTimer = null;
+let toastTimer = null;
 let latestGenerated = "";
+
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove("show");
+  }, 2400);
+}
 
 function setBadge(el, text, tone) {
   el.textContent = text;
@@ -31,38 +44,43 @@ function setBadge(el, text, tone) {
 }
 
 function resetAnalyzer() {
-  scoreValue.textContent = "— / 100";
-  meterFill.style.width = "0%";
-  meterFill.style.backgroundColor = "var(--text-muted)";
-  meterTrack.setAttribute("aria-valuenow", "0");
+  scoreValue.textContent = "—";
+  ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+  ringProgress.style.stroke = "var(--text-muted)";
   setBadge(ruleBadge, "Awaiting input", "neutral");
   setBadge(mlBadge, "Awaiting input", "neutral");
+  mlConfFill.style.transform = "scaleX(0)";
+  mlConfFill.style.backgroundColor = "var(--text-muted)";
   entropyValue.textContent = "—";
   crackTimeValue.textContent = "—";
   reasonsList.innerHTML =
-    '<li class="reason-empty">Type any password above to inspect dictionary hits, pattern checks, and ML probabilities.</li>';
+    '<li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, pattern checks, and ML confidence.</li>';
 }
 
 function renderAnalysis(data) {
   const score = Number(data.score);
-  scoreValue.textContent = `${score} / 100`;
-  meterFill.style.width = `${score}%`;
-  meterTrack.setAttribute("aria-valuenow", String(score));
+  scoreValue.textContent = String(score);
+  const offset = RING_CIRCUMFERENCE * (1 - score / 100);
+  ringProgress.style.strokeDashoffset = String(offset);
 
   if (data.is_weak) {
-    meterFill.style.backgroundColor = "var(--accent-crimson)";
+    ringProgress.style.stroke = "var(--accent-crimson)";
     setBadge(ruleBadge, `Weak (${score}/100)`, "weak");
   } else if (score < 80) {
-    meterFill.style.backgroundColor = "var(--accent-amber)";
+    ringProgress.style.stroke = "var(--accent-amber)";
     setBadge(ruleBadge, `Moderate (${score}/100)`, "moderate");
   } else {
-    meterFill.style.backgroundColor = "var(--accent-emerald)";
+    ringProgress.style.stroke = "var(--accent-emerald)";
     setBadge(ruleBadge, `Strong (${score}/100)`, "strong");
   }
 
-  const mlPct = `${(Number(data.ml_confidence) * 100).toFixed(1)}%`;
+  const conf = Number(data.ml_confidence);
+  const mlPct = `${(conf * 100).toFixed(1)}%`;
   const mlTone = data.ml_verdict === "Strong" ? "strong" : "weak";
   setBadge(mlBadge, `${data.ml_verdict} (${mlPct})`, mlTone);
+  mlConfFill.style.transform = `scaleX(${Math.max(0, Math.min(1, conf))})`;
+  mlConfFill.style.backgroundColor =
+    data.ml_verdict === "Strong" ? "var(--accent-emerald)" : "var(--accent-crimson)";
 
   entropyValue.textContent = `${Number(data.entropy_bits).toFixed(2)} bits`;
   crackTimeValue.textContent = data.crack_time;
@@ -93,9 +111,7 @@ async function analyzePassword(password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password }),
   });
-  if (!resp.ok) {
-    return;
-  }
+  if (!resp.ok) return;
   const data = await resp.json();
   renderAnalysis(data);
 }
@@ -109,7 +125,7 @@ passwordInput.addEventListener("input", () => {
   }
   debounceTimer = setTimeout(() => {
     analyzePassword(val);
-  }, 90);
+  }, 85);
 });
 
 toggleVisibilityBtn.addEventListener("click", () => {
@@ -119,7 +135,7 @@ toggleVisibilityBtn.addEventListener("click", () => {
   toggleVisibilityBtn.setAttribute("title", hidden ? "Hide password" : "Show password");
 });
 
-document.querySelectorAll(".sample-chip").forEach((btn) => {
+document.querySelectorAll(".sample-chip[data-sample]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const sample = btn.getAttribute("data-sample") || "";
     passwordInput.value = sample;
@@ -131,29 +147,62 @@ lengthSlider.addEventListener("input", () => {
   lengthValue.textContent = `${lengthSlider.value} chars`;
 });
 
-async function generatePassword() {
+function scrambleReveal(finalText, onDone) {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) {
+    generatedOutput.textContent = finalText;
+    onDone();
+    return;
+  }
+  let frame = 0;
+  const totalFrames = 10;
+  const timer = setInterval(() => {
+    frame += 1;
+    const lockedCount = Math.floor((frame / totalFrames) * finalText.length);
+    let preview = "";
+    for (let i = 0; i < finalText.length; i += 1) {
+      if (i < lockedCount) {
+        preview += finalText[i];
+      } else {
+        preview += SCRAMBLE_GLYPHS[(frame * 7 + i * 13) % SCRAMBLE_GLYPHS.length];
+      }
+    }
+    generatedOutput.textContent = preview;
+    if (frame >= totalFrames) {
+      clearInterval(timer);
+      generatedOutput.textContent = finalText;
+      onDone();
+    }
+  }, 24);
+}
+
+async function generatePassword(autoAnalyze = false) {
   const length = Number(lengthSlider.value);
   const resp = await fetch("/api/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ length, count: 1 }),
   });
-  if (!resp.ok) {
-    return;
-  }
+  if (!resp.ok) return;
   const payload = await resp.json();
   const item = payload.passwords[0];
   latestGenerated = item.password;
-  generatedOutput.textContent = item.password;
   generatedOutput.classList.add("active");
   genEntropy.textContent = `${Number(item.entropy_bits).toFixed(2)} bits`;
   genCrack.textContent = item.crack_time;
   copyBtn.disabled = false;
   analyzeGeneratedBtn.disabled = false;
-  copyFeedback.textContent = "";
+
+  scrambleReveal(item.password, () => {
+    if (autoAnalyze) {
+      passwordInput.value = item.password;
+      analyzePassword(item.password);
+    }
+  });
 }
 
-generateBtn.addEventListener("click", generatePassword);
+generateBtn.addEventListener("click", () => generatePassword(false));
+document.getElementById("chip-gen-test").addEventListener("click", () => generatePassword(true));
 
 analyzeGeneratedBtn.addEventListener("click", () => {
   if (!latestGenerated) return;
@@ -165,23 +214,34 @@ copyBtn.addEventListener("click", async () => {
   if (!latestGenerated) return;
   try {
     await navigator.clipboard.writeText(latestGenerated);
-    copyFeedback.textContent = "Copied generated password to clipboard.";
+    showToast("Copied generated CSPRNG password to clipboard.");
   } catch {
-    copyFeedback.textContent = "Clipboard unavailable; select and copy manually.";
+    showToast("Clipboard blocked; select and copy the key manually.");
   }
+});
+
+document.getElementById("cta-studio").addEventListener("click", () => {
+  document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
+  setTimeout(() => passwordInput.focus(), 320);
+});
+
+document.getElementById("cta-audit").addEventListener("click", async () => {
+  document.getElementById("benchmark").scrollIntoView({ behavior: "smooth" });
+  await loadBenchmark();
+  showToast("1,000-password SecLists benchmark refreshed.");
 });
 
 async function loadHealth() {
   try {
     const resp = await fetch("/api/health");
-    if (!resp.ok) throw new Error("Health check failed");
+    if (!resp.ok) throw new Error("Health failed");
     const data = await resp.json();
     healthDot.classList.toggle("online", Boolean(data.model_loaded));
     healthText.textContent = data.model_loaded
-      ? `Engine Online · ${data.dataset_size.toLocaleString()} SecLists entries`
-      : "Engine Degraded";
+      ? `API Online (${data.dataset_size.toLocaleString()} keys)`
+      : "API Degraded";
   } catch {
-    healthText.textContent = "Engine Offline";
+    healthText.textContent = "API Offline";
   }
 }
 
@@ -190,17 +250,114 @@ async function loadBenchmark() {
     const resp = await fetch("/api/benchmark");
     if (!resp.ok) return;
     const { metrics } = await resp.json();
-    document.getElementById("bench-len-before").textContent = metrics.avg_length.before.toFixed(2);
-    document.getElementById("bench-len-after").textContent = metrics.avg_length.after.toFixed(2);
-    document.getElementById("bench-ent-before").textContent = `${metrics.avg_shannon_entropy_bits.before.toFixed(2)} bits`;
-    document.getElementById("bench-ent-after").textContent = `${metrics.avg_shannon_entropy_bits.after.toFixed(2)} bits`;
-    document.getElementById("bench-weak-before").textContent = metrics.rule_flagged_weak_count.before.toLocaleString();
-    document.getElementById("bench-weak-after").textContent = metrics.rule_flagged_weak_count.after.toLocaleString();
-    document.getElementById("bench-ml-acc").textContent = `${(metrics.ml_test_accuracy.after * 100).toFixed(1)}%`;
+
+    const lenBefore = metrics.avg_length.before;
+    const lenAfter = metrics.avg_length.after;
+    const entBefore = metrics.avg_shannon_entropy_bits.before;
+    const entAfter = metrics.avg_shannon_entropy_bits.after;
+    const weakBefore = metrics.rule_flagged_weak_count.before;
+    const weakAfter = metrics.rule_flagged_weak_count.after;
+    const mlAcc = metrics.ml_test_accuracy.after;
+
+    document.getElementById("bench-len-before").textContent = lenBefore.toFixed(2);
+    document.getElementById("bench-len-after").textContent = lenAfter.toFixed(2);
+    document.getElementById("bench-ent-before").textContent = `${entBefore.toFixed(2)} bits`;
+    document.getElementById("bench-ent-after").textContent = `${entAfter.toFixed(2)} bits`;
+    document.getElementById("bench-weak-before").textContent = weakBefore.toLocaleString();
+    document.getElementById("bench-weak-after").textContent = weakAfter.toLocaleString();
+    document.getElementById("bench-ml-acc").textContent = `${(mlAcc * 100).toFixed(1)}%`;
+    document.getElementById("hero-acc").textContent = `${(mlAcc * 100).toFixed(1)}%`;
+
+    document.getElementById("bar-len-before").style.transform = `scaleX(${Math.min(1, lenBefore / 20)})`;
+    document.getElementById("bar-len-after").style.transform = `scaleX(${Math.min(1, lenAfter / 20)})`;
+    document.getElementById("bar-ent-before").style.transform = `scaleX(${Math.min(1, entBefore / 70)})`;
+    document.getElementById("bar-ent-after").style.transform = `scaleX(${Math.min(1, entAfter / 70)})`;
+    document.getElementById("bar-weak-before").style.transform = `scaleX(${Math.min(1, weakBefore / 1000)})`;
+    document.getElementById("bar-weak-after").style.transform = `scaleX(${Math.min(1, weakAfter / 1000)})`;
+    document.getElementById("bar-ml-acc").style.transform = `scaleX(${Math.min(1, mlAcc)})`;
   } catch {
-    // Keep placeholders if benchmark file is unavailable
+    // Keep placeholders if CSV is unavailable
   }
 }
 
+function initScrollReveals() {
+  const nodes = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    nodes.forEach((n) => n.classList.add("is-visible"));
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.08 }
+  );
+  nodes.forEach((n) => observer.observe(n));
+}
+
+function initVaultGrid() {
+  const canvas = document.getElementById("vault-grid");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let width = 0;
+  let height = 0;
+  const dots = Array.from({ length: 28 }, (_, i) => ({
+    x: ((i * 97) % 100) / 100,
+    y: ((i * 53) % 100) / 100,
+    vx: ((i % 5) - 2) * 0.00018,
+    vy: (((i + 2) % 5) - 2) * 0.00014,
+  }));
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+    ctx.lineWidth = 1;
+    const step = 64;
+    for (let x = 0; x < width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+    for (const d of dots) {
+      if (!reduced) {
+        d.x = (d.x + d.vx + 1) % 1;
+        d.y = (d.y + d.vy + 1) % 1;
+      }
+      ctx.beginPath();
+      ctx.arc(d.x * width, d.y * height, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!reduced) requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+  draw();
+}
+
+initScrollReveals();
+initVaultGrid();
 loadHealth();
 loadBenchmark();
