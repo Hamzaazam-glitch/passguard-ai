@@ -60,3 +60,17 @@ def test_analyze_password_flags_weak_and_passes_strong() -> None:
 
     sym_res = analyze_password("K9!\"#$mP2@xQ7vL4", weak_set)
     assert not any("sequential" in r.lower() for r in sym_res["reasons"])
+
+
+def test_analyze_password_catches_leetspeak_and_keyboard_walks() -> None:
+    weak_set = load_weak_passwords(Path("data/weak_passwords.txt"))
+
+    for leet_pw in ("P@ssw0rd", "Adm1n123"):
+        res = analyze_password(leet_pw, weak_set)
+        assert res["is_weak"] is True
+        assert any("leetspeak" in r.lower() for r in res["reasons"])
+
+    for walk_pw in ("asdfgh99!", "zxcvbn12!"):
+        res = analyze_password(walk_pw, weak_set)
+        assert res["is_weak"] is True
+        assert any("keyboard-walk" in r.lower() for r in res["reasons"])

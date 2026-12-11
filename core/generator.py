@@ -1,4 +1,4 @@
-"""Cryptographically secure password generator using Python's secrets module.
+"""Cryptographically secure password and passphrase generator using Python's secrets.
 
 Owner: Abdul Rehman (BSE-25F-644)
 """
@@ -9,6 +9,17 @@ import string
 SYMBOLS = "!@#$%^&*()-_=+[]{}|;:,.<>?"
 FULL_ALPHABET = string.ascii_uppercase + string.ascii_lowercase + string.digits + SYMBOLS
 _CSPRNG = secrets.SystemRandom()
+
+PASSPHRASE_WORDS = (
+    "amber", "anchor", "atlas", "badge", "bamboo", "beacon", "bison", "blade",
+    "breeze", "bridge", "canyon", "carbon", "cedar", "cipher", "citadel", "cloud",
+    "cobalt", "comet", "copper", "coral", "crater", "crest", "dagger", "delta",
+    "drift", "dynamo", "eagle", "ember", "falcon", "fiber", "flint", "forest",
+    "forge", "fossil", "galaxy", "glacier", "granite", "harbor", "horizon", "ivory",
+    "jasper", "kernel", "lantern", "lattice", "marble", "matrix", "meadow", "meteor",
+    "mirage", "nebula", "nectar", "nimbus", "obsidian", "onyx", "orbit", "osprey",
+    "quartz", "radar", "raptor", "ridge", "river", "saffron", "shield", "summit",
+)
 
 
 def generate_strong_password(length: int = 16) -> str:
@@ -31,6 +42,27 @@ def generate_strong_password(length: int = 16) -> str:
     chars.extend(secrets.choice(FULL_ALPHABET) for _ in range(length - 4))
     _CSPRNG.shuffle(chars)
     return "".join(chars)
+
+
+def generate_passphrase(word_count: int = 4, separator: str = "-") -> str:
+    """Generate a NIST-aligned memorable passphrase with a random 2-digit suffix.
+
+    Inputs:
+        word_count: Number of dictionary words to join (minimum 3, default 4).
+        separator: Delimiter placed between words and trailing number (default '-').
+    Return value:
+        A CSPRNG-selected multi-word passphrase ending with a 2-digit number.
+    """
+    if word_count < 3:
+        raise ValueError("Passphrase word_count must be at least 3.")
+
+    words: list[str] = []
+    while len(words) < word_count:
+        word = secrets.choice(PASSPHRASE_WORDS)
+        if word not in words:
+            words.append(word)
+    suffix = f"{secrets.randbelow(90) + 10}"
+    return separator.join([*words, suffix])
 
 
 def generate_unique_passwords(count: int, length: int = 16) -> list[str]:

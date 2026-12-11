@@ -43,4 +43,20 @@
    `estimate_crack_time` calculates $2^{\text{entropy\_bits}} / 10^{10}$ seconds, assuming an offline attacker capable of $10^{10}$ (10 billion) guesses per second, and formats the result into seconds, minutes, hours, days, years, or centuries.
 
 10. **How did you verify that the system works end-to-end?**
-    We ran 12 automated `pytest` unit tests across `analyzer.py`, `generator.py` (including an AST check proving `random` is never imported), and `ml_model.py`, executed `python main.py` over all 1,000 SecLists passwords, and verified the FastAPI + dashboard flow in headless Chromium via `playwright-cli` with zero console or network errors.
+    We ran automated `pytest` unit tests across `analyzer.py`, `breach_checker.py`, `generator.py` (including an AST check proving `random` is never imported), and `ml_model.py`, executed `python main.py` over all 1,000 SecLists passwords, and verified the FastAPI + dashboard flow in headless Chromium via `playwright-cli` with zero console or network errors.
+
+---
+
+## 3. PassGuard AI v2.0 Concepts (3-Line Viva Explanations)
+
+- **How k-Anonymity (SHA-1 5-Char Prefix) Protects Privacy:**
+  PassGuard hashes the password locally with `SHA-1` and sends only the first 5 hex characters (`prefix`) to Have I Been Pwned (`api.pwnedpasswords.com/range/{prefix}`). HIBP returns all matching hash suffixes for that 5-char bucket, and Python checks for the remaining 35 characters locally in memory. Neither the plaintext password nor the full hash ever leaves your machine.
+
+- **Why Leetspeak Does Not Fool Modern Crackers:**
+  Attackers use rule-based mangling (like Hashcat `best64` or `leetspeak` rules) that automatically swap `@ -> a`, `0 -> o`, `1/! -> i`, `3 -> e`, and `$ -> s` on every dictionary word in milliseconds. Normalizing leetspeak and trailing digits before checking `weak_passwords.txt` catches disguised weak passwords like `P@ssw0rd` and `Adm1n123`.
+
+- **Why NIST Passphrases Beat Short Complex Passwords:**
+  NIST SP 800-63B favors length over forced symbol tricks because a short 8-character password like `Ab1!xyz9` is hard for humans to remember yet far faster to brute-force than a 26+ character random passphrase (`tiger-amber-prism-cedar-47`). Combining multiple CSPRNG-chosen words creates massive entropy without hurting usability.
+
+- **How the Zero-Knowledge Browser Auditor Works Offline:**
+  When a user drops a `site,password` CSV file into the Vault Auditor, JavaScript reads the file via the browser's local `File` API and runs entropy, leetspeak, keyboard-walk, and duplicate-password reuse checks directly in browser RAM. No network `fetch()` request is made and zero credentials are transmitted to FastAPI or any external server.

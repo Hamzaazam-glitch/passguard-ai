@@ -1,8 +1,8 @@
 metric,before_weak,after_strong
 total_passwords,1000,1000
 avg_length,6.24,16.0
-avg_shannon_entropy_bits,14.52,61.53
-avg_rule_score,0.0,99.97
+avg_shannon_entropy_bits,14.52,61.52
+avg_rule_score,0.0,100.0
 rule_flagged_weak_count,1000,0
 ml_flagged_weak_count,1000,0
 ml_test_accuracy,1.0,1.0

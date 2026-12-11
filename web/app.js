@@ -8,12 +8,20 @@ const ringProgress = document.getElementById("ring-progress");
 const ruleBadge = document.getElementById("rule-badge");
 const mlBadge = document.getElementById("ml-badge");
 const mlConfFill = document.getElementById("ml-conf-fill");
+const hibpBadge = document.getElementById("hibp-badge");
 const entropyValue = document.getElementById("entropy-value");
 const crackTimeValue = document.getElementById("crack-time-value");
 const reasonsList = document.getElementById("reasons-list");
 
+const modeRandomBtn = document.getElementById("mode-random-btn");
+const modePassphraseBtn = document.getElementById("mode-passphrase-btn");
+const sliderLabel = document.getElementById("slider-label");
 const lengthSlider = document.getElementById("length-slider");
 const lengthValue = document.getElementById("length-value");
+const sliderMin = document.getElementById("slider-min");
+const sliderMid = document.getElementById("slider-mid");
+const sliderMax = document.getElementById("slider-max");
+const vaultModeNote = document.getElementById("vault-mode-note");
 const generateBtn = document.getElementById("generate-btn");
 const analyzeGeneratedBtn = document.getElementById("analyze-generated-btn");
 const copyBtn = document.getElementById("copy-btn");
@@ -28,6 +36,7 @@ const toastEl = document.getElementById("toast");
 let debounceTimer = null;
 let toastTimer = null;
 let latestGenerated = "";
+let generatorMode = "random";
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -49,12 +58,13 @@ function resetAnalyzer() {
   ringProgress.style.stroke = "var(--text-muted)";
   setBadge(ruleBadge, "Awaiting input", "neutral");
   setBadge(mlBadge, "Awaiting input", "neutral");
+  setBadge(hibpBadge, "Awaiting input", "neutral");
   mlConfFill.style.transform = "scaleX(0)";
   mlConfFill.style.backgroundColor = "var(--text-muted)";
   entropyValue.textContent = "—";
   crackTimeValue.textContent = "—";
   reasonsList.innerHTML =
-    '<li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, pattern checks, and ML confidence.</li>';
+    '<li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, leetspeak, keyboard walks, HIBP breaches, and ML confidence.</li>';
 }
 
 function renderAnalysis(data) {
@@ -82,6 +92,20 @@ function renderAnalysis(data) {
   mlConfFill.style.backgroundColor =
     data.ml_verdict === "Strong" ? "var(--accent-emerald)" : "var(--accent-crimson)";
 
+  if (data.breach && data.breach.checked) {
+    if (data.breach.breached) {
+      setBadge(
+        hibpBadge,
+        `Found in ${Number(data.breach.breach_count).toLocaleString()} real data breaches`,
+        "weak"
+      );
+    } else {
+      setBadge(hibpBadge, "0 Known Breaches (k-Anonymity Verified)", "strong");
+    }
+  } else {
+    setBadge(hibpBadge, "HIBP Offline (Local Checks Only)", "neutral");
+  }
+
   entropyValue.textContent = `${Number(data.entropy_bits).toFixed(2)} bits`;
   crackTimeValue.textContent = data.crack_time;
 
@@ -96,7 +120,7 @@ function renderAnalysis(data) {
   } else {
     const li = document.createElement("li");
     li.className = "reason-pass";
-    li.textContent = "Passes NIST SP 800-63B length, complexity, dictionary, and pattern checks.";
+    li.textContent = "Passes NIST SP 800-63B length, complexity, dictionary, leetspeak, and pattern checks.";
     reasonsList.appendChild(li);
   }
 }
@@ -109,7 +133,7 @@ async function analyzePassword(password) {
   const resp = await fetch("/api/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ password, check_breach: true }),
   });
   if (!resp.ok) return;
   const data = await resp.json();
@@ -125,7 +149,7 @@ passwordInput.addEventListener("input", () => {
   }
   debounceTimer = setTimeout(() => {
     analyzePassword(val);
-  }, 85);
+  }, 140);
 });
 
 toggleVisibilityBtn.addEventListener("click", () => {
@@ -143,8 +167,41 @@ document.querySelectorAll(".sample-chip[data-sample]").forEach((btn) => {
   });
 });
 
+function setGeneratorMode(mode) {
+  generatorMode = mode;
+  modeRandomBtn.classList.toggle("active", mode === "random");
+  modePassphraseBtn.classList.toggle("active", mode === "passphrase");
+  if (mode === "passphrase") {
+    sliderLabel.textContent = "Word Count";
+    lengthSlider.min = "3";
+    lengthSlider.max = "6";
+    lengthSlider.value = "4";
+    lengthValue.textContent = "4 words + 2 digits";
+    sliderMin.textContent = "3";
+    sliderMid.textContent = "4";
+    sliderMax.textContent = "6";
+    vaultModeNote.innerHTML =
+      "NIST-aligned memorable words drawn via <code>secrets.choice()</code> with a random 2-digit suffix.";
+  } else {
+    sliderLabel.textContent = "Key Length";
+    lengthSlider.min = "12";
+    lengthSlider.max = "32";
+    lengthSlider.value = "16";
+    lengthValue.textContent = "16 chars";
+    sliderMin.textContent = "12";
+    sliderMid.textContent = "22";
+    sliderMax.textContent = "32";
+    vaultModeNote.innerHTML =
+      "Guaranteed uppercase, lowercase, digit, and symbol shuffled via <code>secrets.SystemRandom()</code>.";
+  }
+}
+
+modeRandomBtn.addEventListener("click", () => setGeneratorMode("random"));
+modePassphraseBtn.addEventListener("click", () => setGeneratorMode("passphrase"));
+
 lengthSlider.addEventListener("input", () => {
-  lengthValue.textContent = `${lengthSlider.value} chars`;
+  lengthValue.textContent =
+    generatorMode === "passphrase" ? `${lengthSlider.value} words + 2 digits` : `${lengthSlider.value} chars`;
 });
 
 function scrambleReveal(finalText, onDone) {
@@ -177,11 +234,16 @@ function scrambleReveal(finalText, onDone) {
 }
 
 async function generatePassword(autoAnalyze = false) {
-  const length = Number(lengthSlider.value);
+  const sliderVal = Number(lengthSlider.value);
+  const body =
+    generatorMode === "passphrase"
+      ? { mode: "passphrase", word_count: sliderVal, count: 1 }
+      : { mode: "random", length: sliderVal, count: 1 };
+
   const resp = await fetch("/api/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ length, count: 1 }),
+    body: JSON.stringify(body),
   });
   if (!resp.ok) return;
   const payload = await resp.json();
@@ -214,10 +276,176 @@ copyBtn.addEventListener("click", async () => {
   if (!latestGenerated) return;
   try {
     await navigator.clipboard.writeText(latestGenerated);
-    showToast("Copied generated CSPRNG password to clipboard.");
+    showToast("Copied generated CSPRNG credential to clipboard.");
   } catch {
     showToast("Clipboard blocked; select and copy the key manually.");
   }
+});
+
+/* Zero-Knowledge Client-Side CSV Vault Auditor */
+const LOCAL_WEAK_STEMS = new Set([
+  "password", "admin", "letmein", "qwerty", "welcome", "iloveyou", "monkey",
+  "dragon", "football", "baseball", "123456", "12345678", "123456789", "abc123",
+  "passw0rd", "asdfgh", "zxcvbn",
+]);
+const LOCAL_WALKS = ["qwerty", "asdfgh", "zxcvbn", "qazwsx", "1qaz2wsx"];
+
+function normalizeLeetClient(pw) {
+  return pw
+    .toLowerCase()
+    .replace(/@/g, "a")
+    .replace(/0/g, "o")
+    .replace(/[1!]/g, "i")
+    .replace(/3/g, "e")
+    .replace(/\$/g, "s");
+}
+
+function calcShannonClient(pw) {
+  if (!pw) return 0;
+  const counts = new Map();
+  for (const ch of pw) counts.set(ch, (counts.get(ch) || 0) + 1);
+  let h = 0;
+  for (const count of counts.values()) {
+    const p = count / pw.length;
+    h -= p * Math.log2(p);
+  }
+  return Math.round(h * pw.length * 100) / 100;
+}
+
+function maskSecret(pw) {
+  if (pw.length <= 2) return "*".repeat(pw.length);
+  return `${pw[0]}${"*".repeat(Math.min(10, pw.length - 2))}${pw[pw.length - 1]}`;
+}
+
+function parseCsvRows(csvText) {
+  const rows = [];
+  for (const rawLine of csvText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const commaIdx = line.indexOf(",");
+    if (commaIdx === -1) continue;
+    const site = line.slice(0, commaIdx).trim().replace(/^"|"$/g, "");
+    const password = line.slice(commaIdx + 1).trim().replace(/^"|"$/g, "");
+    if (site.toLowerCase() === "site" && password.toLowerCase() === "password") continue;
+    if (site && password) rows.push({ site, password });
+  }
+  return rows;
+}
+
+function auditVaultLocally(csvText) {
+  const entries = parseCsvRows(csvText);
+  if (entries.length === 0) {
+    showToast("No valid site,password rows found in CSV.");
+    return;
+  }
+  const usageCounts = new Map();
+  for (const entry of entries) {
+    usageCounts.set(entry.password, (usageCounts.get(entry.password) || 0) + 1);
+  }
+
+  let weakCount = 0;
+  let reusedCount = 0;
+  let entropySum = 0;
+  const tbody = document.getElementById("vault-table-body");
+  tbody.innerHTML = "";
+
+  for (const entry of entries) {
+    const pw = entry.password;
+    const entropy = calcShannonClient(pw);
+    entropySum += entropy;
+    const findings = [];
+    const lower = pw.toLowerCase();
+    const leetStem = normalizeLeetClient(lower.replace(/[0-9!@#$%^&*]+$/g, ""));
+
+    if (pw.length < 8) findings.push("Below 8 chars");
+    if (LOCAL_WEAK_STEMS.has(lower) || LOCAL_WEAK_STEMS.has(normalizeLeetClient(lower)) || LOCAL_WEAK_STEMS.has(leetStem)) {
+      findings.push("Common/leetspeak match");
+    }
+    if (LOCAL_WALKS.some((w) => lower.includes(w))) {
+      findings.push("Keyboard walk");
+    }
+    if (entropy < 40) findings.push("Low entropy");
+
+    const reuseHits = usageCounts.get(pw) || 1;
+    const isReused = reuseHits > 1;
+    if (isReused) {
+      reusedCount += 1;
+      findings.push(`Reused across ${reuseHits} sites`);
+    }
+
+    const isWeak = findings.length > 0 && !(findings.length === 1 && isReused && entropy >= 45);
+    if (isWeak) weakCount += 1;
+
+    const tr = document.createElement("tr");
+    const verdictTone = isWeak ? "weak" : isReused ? "moderate" : "strong";
+    const verdictLabel = isWeak ? "Weak" : isReused ? "Reused" : "Strong";
+    const reuseLabel = isReused ? `Reused (${reuseHits}x)` : "Unique";
+
+    tr.innerHTML = `
+      <td>${escapeHtml(entry.site)}</td>
+      <td class="mono">${escapeHtml(maskSecret(pw))}</td>
+      <td class="mono">${entropy.toFixed(1)} bits</td>
+      <td><span class="badge badge-${isReused ? "moderate" : "neutral"}">${reuseLabel}</span></td>
+      <td><span class="badge badge-${verdictTone}">${verdictLabel}</span></td>
+      <td>${findings.length ? escapeHtml(findings.join(", ")) : "Passes local checks"}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  document.getElementById("vault-total").textContent = String(entries.length);
+  document.getElementById("vault-weak").textContent = String(weakCount);
+  document.getElementById("vault-reused").textContent = String(reusedCount);
+  document.getElementById("vault-entropy").textContent = `${(entropySum / entries.length).toFixed(1)} bits`;
+  document.getElementById("vault-summary").hidden = false;
+  document.getElementById("vault-table-wrap").hidden = false;
+}
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+const dropZone = document.getElementById("csv-drop-zone");
+const csvFileInput = document.getElementById("csv-file-input");
+
+dropZone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  dropZone.classList.add("drag-over");
+});
+
+dropZone.addEventListener("dragleave", () => {
+  dropZone.classList.remove("drag-over");
+});
+
+dropZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropZone.classList.remove("drag-over");
+  const file = event.dataTransfer && event.dataTransfer.files[0];
+  if (!file) return;
+  file.text().then((txt) => auditVaultLocally(txt));
+});
+
+csvFileInput.addEventListener("change", () => {
+  const file = csvFileInput.files && csvFileInput.files[0];
+  if (!file) return;
+  file.text().then((txt) => auditVaultLocally(txt));
+});
+
+document.getElementById("load-sample-vault-btn").addEventListener("click", () => {
+  const sampleCsv = [
+    "site,password",
+    "university-portal,P@ssw0rd",
+    "github-dev,P@ssw0rd",
+    "legacy-forum,123456",
+    "cloud-sandbox,qwerty123",
+    "vault-primary,K9#mP2!xQ7@vL4$n",
+    "backup-node,tiger-amber-prism-cedar-47",
+  ].join("\n");
+  auditVaultLocally(sampleCsv);
+  showToast("Audited 6 sample vault entries 100% locally in browser.");
 });
 
 document.getElementById("cta-studio").addEventListener("click", () => {

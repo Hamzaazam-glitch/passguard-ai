@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PassGuard AI — Password Security &amp; CSPRNG Studio</title>
+  <title>PassGuard AI v2.0 — Password Security &amp; CSPRNG Studio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2'%3E%3Cpath d='M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z'/%3E%3Cpath d='M9.5 12.2l1.8 1.8 3.7-3.8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -25,9 +25,9 @@
 
       <div class="nav-links">
         <a href="#studio">Studio</a>
+        <a href="#vault-auditor">Vault Auditor</a>
         <a href="#benchmark">Benchmark</a>
         <a href="#architecture">Architecture</a>
-        <a href="#team">Team</a>
       </div>
 
       <div class="status-pill" id="health-pill" role="status">
@@ -42,8 +42,8 @@
     <section class="hero reveal is-visible" aria-labelledby="hero-heading">
       <h1 id="hero-heading">Eliminate Weak Passwords with Explainable AI &amp; CSPRNG</h1>
       <p class="hero-copy">
-        PassGuard AI pairs NIST SP 800-63B rules, O(1) SecLists dictionary screening, Shannon entropy, and a 5-feature
-        Random Forest classifier with Python's cryptographic <code>secrets</code> generator.
+        PassGuard AI v2.0 combines NIST SP 800-63B rules, leetspeak and keyboard-walk detection, HIBP k-Anonymity breach checks,
+        and a 5-feature Random Forest classifier with Python's cryptographic <code>secrets</code> generator.
       </p>
 
       <div class="hero-actions">
@@ -66,8 +66,8 @@
 
       <div class="telemetry-strip" aria-label="System highlights">
         <div class="telemetry-item">
-          <span class="telemetry-val mono">1,000</span>
-          <span class="telemetry-key">SecLists Audited</span>
+          <span class="telemetry-val mono">k-Anon</span>
+          <span class="telemetry-key">5-Char SHA-1 HIBP</span>
         </div>
         <div class="telemetry-item">
           <span class="telemetry-val mono" id="hero-acc">100.0%</span>
@@ -78,8 +78,8 @@
           <span class="telemetry-key">CSPRNG Keyspace</span>
         </div>
         <div class="telemetry-item">
-          <span class="telemetry-val mono">NIST</span>
-          <span class="telemetry-key">SP 800-63B</span>
+          <span class="telemetry-val mono">Offline</span>
+          <span class="telemetry-key">Zero-Knowledge CSV</span>
         </div>
       </div>
     </section>
@@ -89,7 +89,7 @@
       <div class="section-head">
         <div>
           <h2 id="studio-heading">Interactive Security Studio</h2>
-          <p class="section-sub">Real-time credential diagnostics backed by the exact FastAPI and core Python engine.</p>
+          <p class="section-sub">Real-time credential diagnostics, k-Anonymity HIBP checks, and dual-mode CSPRNG minting.</p>
         </div>
       </div>
 
@@ -106,8 +106,8 @@
             </div>
             <div class="quick-samples" aria-label="Quick password samples">
               <button type="button" class="sample-chip" data-sample="123456">123456</button>
+              <button type="button" class="sample-chip" data-sample="P@ssw0rd">P@ssw0rd</button>
               <button type="button" class="sample-chip" data-sample="qwerty123">qwerty123</button>
-              <button type="button" class="sample-chip" data-sample="Admin@2026">Admin@2026</button>
               <button type="button" class="sample-chip chip-accent" id="chip-gen-test">Generate &amp; Test</button>
             </div>
           </div>
@@ -127,6 +127,12 @@
                 <circle cx="12" cy="12" r="3" />
               </svg>
             </button>
+          </div>
+
+          <!-- HIBP Breach Status Bar -->
+          <div class="hibp-row">
+            <span class="verdict-label">HIBP Breach Check (SHA-1 k-Anonymity)</span>
+            <span class="badge badge-neutral" id="hibp-badge">Awaiting input</span>
           </div>
 
           <div class="analyzer-body">
@@ -174,7 +180,7 @@
           <div class="reasons-block">
             <h4>Diagnostic Findings</h4>
             <ul id="reasons-list" class="reasons-list">
-              <li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, pattern checks, and ML confidence.</li>
+              <li class="reason-empty">Enter any password or select a sample chip to inspect dictionary hits, leetspeak, keyboard walks, HIBP breaches, and ML confidence.</li>
             </ul>
           </div>
         </article>
@@ -192,16 +198,22 @@
             <span class="tech-tag mono">secrets</span>
           </div>
 
+          <!-- Mode Toggle: CSPRNG Key vs NIST Passphrase -->
+          <div class="mode-toggle" role="group" aria-label="Generator mode">
+            <button type="button" class="mode-btn active" id="mode-random-btn" data-mode="random">CSPRNG Key</button>
+            <button type="button" class="mode-btn" id="mode-passphrase-btn" data-mode="passphrase">NIST Passphrase</button>
+          </div>
+
           <div class="slider-block">
             <div class="slider-header">
-              <label for="length-slider">Key Length</label>
+              <label for="length-slider" id="slider-label">Key Length</label>
               <span class="length-readout mono" id="length-value">16 chars</span>
             </div>
             <input id="length-slider" type="range" min="12" max="32" value="16" />
             <div class="slider-scale mono">
-              <span>12</span>
-              <span>22</span>
-              <span>32</span>
+              <span id="slider-min">12</span>
+              <span id="slider-mid">22</span>
+              <span id="slider-max">32</span>
             </div>
           </div>
 
@@ -239,14 +251,78 @@
             </button>
           </div>
 
-          <p class="vault-note">
+          <p class="vault-note" id="vault-mode-note">
             Guaranteed uppercase, lowercase, digit, and symbol shuffled via <code>secrets.SystemRandom()</code>.
           </p>
         </article>
       </div>
     </section>
 
-    <!-- Section 3: 1,000-Password SecLists Benchmark Showcase -->
+    <!-- Section 3: Zero-Knowledge CSV Vault Auditor -->
+    <section id="vault-auditor" class="auditor-section reveal" aria-labelledby="auditor-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="auditor-heading">Zero-Knowledge CSV Vault Auditor</h2>
+          <p class="section-sub">Audit exported <code>site,password</code> CSV files for weak credentials and password reuse locally in your browser.</p>
+        </div>
+        <span class="badge badge-strong" id="privacy-badge">
+          100% Client-Side Processing — Zero Passwords Sent to Server
+        </span>
+      </div>
+
+      <div class="panel">
+        <div class="drop-zone" id="csv-drop-zone" tabindex="0">
+          <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 16V4" />
+            <path d="M7 9l5-5 5 5" />
+            <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          <p class="drop-title">Drop a <code>site,password</code> CSV file here to audit locally</p>
+          <div class="drop-actions">
+            <label class="btn-secondary file-label" for="csv-file-input">Choose CSV File</label>
+            <input id="csv-file-input" type="file" accept=".csv,.txt" class="sr-only" />
+            <button type="button" id="load-sample-vault-btn" class="btn-primary">Load Sample Vault</button>
+          </div>
+        </div>
+
+        <div class="vault-summary" id="vault-summary" hidden>
+          <div class="verdict-box">
+            <span class="verdict-label">Accounts Audited</span>
+            <span class="metric-mono" id="vault-total">0</span>
+          </div>
+          <div class="verdict-box">
+            <span class="verdict-label">Weak Credentials</span>
+            <span class="metric-mono text-crimson" id="vault-weak">0</span>
+          </div>
+          <div class="verdict-box">
+            <span class="verdict-label">Reused Passwords</span>
+            <span class="metric-mono text-amber" id="vault-reused">0</span>
+          </div>
+          <div class="verdict-box">
+            <span class="verdict-label">Avg Entropy</span>
+            <span class="metric-mono text-emerald" id="vault-entropy">0 bits</span>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="vault-table-wrap" hidden>
+          <table class="vault-table">
+            <thead>
+              <tr>
+                <th>Site</th>
+                <th>Credential</th>
+                <th>Entropy</th>
+                <th>Reuse</th>
+                <th>Verdict</th>
+                <th>Local Findings</th>
+              </tr>
+            </thead>
+            <tbody id="vault-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: 1,000-Password SecLists Benchmark Showcase -->
     <section id="benchmark" class="benchmark-section reveal" aria-labelledby="benchmark-heading">
       <div class="section-head">
         <div>
@@ -312,7 +388,7 @@
       </div>
     </section>
 
-    <!-- Section 4: Dual-Layer Architecture & Team -->
+    <!-- Section 5: Dual-Layer Architecture & Team -->
     <section id="architecture" class="arch-section reveal" aria-labelledby="arch-heading">
       <div class="section-head">
         <div>
@@ -329,9 +405,9 @@
               <path d="M9 12h6" />
             </svg>
           </span>
-          <h3>Shannon Entropy &amp; NIST Rules</h3>
+          <h3>Entropy, Rules &amp; k-Anonymity</h3>
           <p>
-            <code>core/analyzer.py</code> loads 1,000 SecLists entries into a hash set for O(1) lookup, scores NIST SP 800-63B checks, and estimates brute-force time at 10¹⁰ guesses/sec.
+            <code>core/analyzer.py</code> and <code>core/breach_checker.py</code> detect leetspeak, keyboard walks, SecLists matches, and real HIBP breaches via 5-char SHA-1 prefixes.
           </p>
           <span class="pillar-owner">Hassan Lodhi (BSE-25F-620)</span>
         </article>
@@ -360,9 +436,9 @@
               <path d="M8 11V7a4 4 0 0 1 8 0v4" />
             </svg>
           </span>
-          <h3>Python <code>secrets</code> CSPRNG</h3>
+          <h3>CSPRNG Keys &amp; Passphrases</h3>
           <p>
-            <code>core/generator.py</code> relies strictly on OS cryptographic randomness via <code>secrets.choice</code> and <code>SystemRandom</code>, guaranteeing 103.35-bit keyspace at 16 characters.
+            <code>core/generator.py</code> uses Python's <code>secrets</code> module exclusively to mint 103.35-bit random keys and NIST-aligned multi-word passphrases.
           </p>
           <span class="pillar-owner">Abdul Rehman (BSE-25F-644)</span>
         </article>
@@ -370,7 +446,7 @@
     </section>
 
     <footer id="team" class="footer">
-      <span>PassGuard AI · BS Software Engineering Information Security Lab</span>
+      <span>PassGuard AI v2.0 · BS Software Engineering Information Security Lab</span>
       <span>Hassan Lodhi (BSE-25F-620) / Muhammad Ibrahim (BSE-25F-619) / Abdul Rehman (BSE-25F-644)</span>
     </footer>
   </main>

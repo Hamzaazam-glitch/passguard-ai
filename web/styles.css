@@ -98,6 +98,18 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+.text-crimson {
+  color: var(--accent-crimson);
+}
+
+.text-amber {
+  color: var(--accent-amber);
+}
+
+.text-emerald {
+  color: var(--accent-emerald);
+}
+
 /* Floating Glass Navbar */
 .nav-shell {
   position: sticky;
@@ -199,7 +211,7 @@ code {
 
 /* Section 1: Hero */
 .hero {
-  padding: 36px 0 42px;
+  padding: 34px 0 40px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -216,12 +228,14 @@ code {
 
 .hero-copy {
   margin: 0 0 26px;
-  max-width: 66ch;
-  font-size: 1.04rem;
+  max-width: 68ch;
+  font-size: 1.02rem;
   color: var(--text-secondary);
 }
 
-.hero-copy code {
+.hero-copy code,
+.section-sub code,
+.vault-note code {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   padding: 2px 7px;
@@ -266,6 +280,7 @@ code {
 
 /* Section Headers */
 .studio-section,
+.auditor-section,
 .benchmark-section,
 .arch-section {
   padding-top: 46px;
@@ -493,13 +508,27 @@ code {
   height: 16px;
 }
 
+/* HIBP Row */
+.hibp-row {
+  margin-top: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* Analyzer Gauge & Verdicts */
 .analyzer-body {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
   gap: 18px;
   align-items: center;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .gauge-panel {
@@ -678,7 +707,37 @@ code {
   color: var(--text-primary);
 }
 
-/* Generator */
+/* Generator Mode Toggle */
+.mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  margin-bottom: 16px;
+}
+
+.mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 7px 10px;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.mode-btn.active {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald-border);
+  color: var(--accent-emerald);
+}
+
 .slider-block {
   margin-bottom: 18px;
 }
@@ -754,7 +813,87 @@ code {
   color: var(--text-muted);
 }
 
-/* Section 3: Benchmark Cards */
+/* Section 3: Zero-Knowledge CSV Vault Auditor */
+.drop-zone {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-input);
+  padding: 26px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.drop-zone.drag-over {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+.drop-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--accent-cyan);
+}
+
+.drop-title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.file-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.vault-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.vault-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.vault-table th,
+.vault-table td {
+  text-align: left;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vault-table th {
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.vault-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Section 4: Benchmark Cards */
 .benchmark-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -845,7 +984,7 @@ code {
   color: var(--text-muted);
 }
 
-/* Section 4: Architecture Pillars */
+/* Section 5: Architecture Pillars */
 .pillar-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -947,7 +1086,8 @@ code {
 
 button:focus-visible,
 input:focus-visible,
-a:focus-visible {
+a:focus-visible,
+.drop-zone:focus-visible {
   outline: 2px solid var(--accent-emerald);
   outline-offset: 2px;
 }
@@ -959,6 +1099,7 @@ a:focus-visible {
   }
 
   .telemetry-strip,
+  .vault-summary,
   .benchmark-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -972,6 +1113,7 @@ a:focus-visible {
   .analyzer-body,
   .verdict-row,
   .telemetry-strip,
+  .vault-summary,
   .benchmark-grid {
     grid-template-columns: 1fr;
   }

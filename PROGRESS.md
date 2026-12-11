@@ -1,7 +1,7 @@
 # PassGuard AI — Live Progress Tracker
 
-**Current Phase:** Phase 4 — Open-Source Polish & Viva/LinkedIn Launch (100% Complete)  
-**Overall Status:** Project Complete (Phases 0–4 Verified)  
+**Current Phase:** PassGuard AI v2.0 — Real-World InfoSec Upgrades Complete  
+**Overall Status:** v2.0 Verified (Phases 0–4 + v2.0 Upgrades)  
 **Last Updated:** 2026-12-11
 
 ---
@@ -45,3 +45,4 @@
 - **2026-12-11 (Phase 2):** Added `pytest.ini` and 12 unit tests across `tests/test_analyzer.py`, `tests/test_generator.py`, and `tests/test_ml_model.py`. Completed `Ponytail 5` + `first-reader` readability review and `Claude-BugHunter` security audit: fixed missing/empty dataset and missing model error handling, guarded CLI interactive integer/range input against crashes, restricted sequence detection to alphanumeric slices, simplified `load_weak_passwords` and `estimate_crack_time`, and added UTF-8 `errors="replace"` resilience. Re-verified `.venv\Scripts\pytest.exe -v` (12/12 passed in 7.18s) and `python main.py` (0 errors, 100.00% ML accuracy), with all `core/` modules <= 150 lines, full docstrings/type hints, zero `random` usage, and zero `api/`/`web/` imports. Phase 2 Exit Gate verified.
 - **2026-12-11 (Phase 3):** Built `api/server.py` (FastAPI wrapping `core/` with `GET /api/health`, `POST /api/analyze`, `POST /api/generate`, `GET /api/benchmark`, and static `/` mount) and dark luxury web dashboard in `web/` (`index.html`, `styles.css`, `app.js`) using `Taste Skill` and `Impeccable`. Verified live server and UI via `Playwright CLI` (0 console errors, 0 failed network requests, Weak verdict on `123456`, Strong verdict on generated 16-char CSPRNG password, and CSV benchmark metrics rendered). Captured full-page screenshot `web/dashboard_preview.png`. Stopped server cleanly and re-ran `pytest -v` (12/12 passing). Phase 3 Exit Gate verified.
 - **2026-12-11 (Phase 4):** Completed open-source release package (`LICENSE`, `CONTRIBUTING.md`, `.github/workflows/ci.yml`), portfolio-grade `README.md` (`Archify` + `Humanizer`), 1-page `VIVA_CHEATSHEET.md`, and `LINKEDIN_LAUNCH.md` (60s OpenScreen storyboard + humanized launch post). Verified 12/12 `pytest` tests passing, verified clean `git status`, and committed PassGuard AI v1.0 locally. Project 100% complete.
+- **2026-12-11 (v2.0 Upgrade):** Added `core/breach_checker.py` (41 lines, SHA-1 5-char prefix HIBP k-Anonymity with graceful offline fallback), leetspeak normalization (`P@ssw0rd`, `Adm1n123`) and keyboard-walk detection (`qwerty`, `asdfgh`, `zxcvbn`, `qazwsx`, `1qaz2wsx`) in `core/analyzer.py`, and `generate_passphrase()` in `core/generator.py`. Updated `api/server.py` (`check_breach` in `/api/analyze`, `mode="passphrase"` in `/api/generate`) and `web/` (HIBP breach badge, CSPRNG Key vs. NIST Passphrase toggle, Zero-Knowledge client-side CSV Vault Auditor). Added mocked HIBP + leetspeak + passphrase unit tests and updated `VIVA_CHEATSHEET.md`.

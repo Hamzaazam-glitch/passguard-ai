@@ -4,7 +4,12 @@ import ast
 from pathlib import Path
 import pytest
 
-from core.generator import SYMBOLS, generate_strong_password, generate_unique_passwords
+from core.generator import (
+    SYMBOLS,
+    generate_passphrase,
+    generate_strong_password,
+    generate_unique_passwords,
+)
 
 
 def test_generate_strong_password_meets_complexity() -> None:
@@ -39,3 +44,14 @@ def test_generator_uses_secrets_only_no_random_import() -> None:
             imported_modules.add(node.module)
     assert "secrets" in imported_modules
     assert "random" not in imported_modules
+
+
+def test_generate_passphrase_structure_and_validation() -> None:
+    phrase = generate_passphrase(word_count=4)
+    parts = phrase.split("-")
+    assert len(parts) == 5
+    assert len(set(parts[:4])) == 4
+    assert parts[4].isdigit() and 10 <= int(parts[4]) <= 99
+
+    with pytest.raises(ValueError):
+        generate_passphrase(word_count=2)

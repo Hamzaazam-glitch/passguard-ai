@@ -7,7 +7,12 @@ from .analyzer import (
     load_weak_passwords,
 )
 from .batch_processor import run_batch_pipeline
-from .generator import generate_strong_password, generate_unique_passwords
+from .breach_checker import check_hibp_breach
+from .generator import (
+    generate_passphrase,
+    generate_strong_password,
+    generate_unique_passwords,
+)
 from .ml_model import extract_features, predict_strength, train_model
 
 __all__ = [
@@ -15,7 +20,9 @@ __all__ = [
     "calculate_shannon_entropy",
     "estimate_crack_time",
     "analyze_password",
+    "check_hibp_breach",
     "generate_strong_password",
+    "generate_passphrase",
     "generate_unique_passwords",
     "extract_features",
     "train_model",

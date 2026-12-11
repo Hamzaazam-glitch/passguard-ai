@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 import csv
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -21,7 +22,8 @@ from core.batch_processor import (
     DEFAULT_WEAK_PATH,
     run_batch_pipeline,
 )
-from core.generator import generate_unique_passwords
+from core.breach_checker import check_hibp_breach
+from core.generator import generate_passphrase, generate_unique_passwords
 from core.ml_model import load_model, predict_strength, train_model
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,11 +36,14 @@ WEB_DIR = BASE_DIR / "web"
 
 class AnalyzeRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
+    check_breach: bool = True
 
 
 class GenerateRequest(BaseModel):
     length: int = Field(16, ge=8, le=64)
     count: int = Field(1, ge=1, le=20)
+    mode: Literal["random", "passphrase"] = "random"
+    word_count: int = Field(4, ge=3, le=8)
 
 
 @asynccontextmanager
@@ -59,7 +64,7 @@ async def lifespan(application: FastAPI):
     yield
 
 
-app = FastAPI(title="PassGuard AI API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="PassGuard AI API", version="2.0.0", lifespan=lifespan)
 
 
 @app.get("/api/health")
@@ -69,6 +74,7 @@ def health() -> dict[str, object]:
     model = getattr(app.state, "model", None)
     return {
         "status": "ok",
+        "version": "2.0.0",
         "model_loaded": model is not None,
         "dataset_size": len(weak_set),
     }
@@ -76,11 +82,16 @@ def health() -> dict[str, object]:
 
 @app.post("/api/analyze")
 def analyze(payload: AnalyzeRequest) -> dict[str, object]:
-    """Analyze a password using the core rule engine, Shannon entropy, and ML model."""
+    """Analyze a password using rules, ML classifier, and optional HIBP k-Anonymity."""
     weak_set: set[str] = app.state.weak_set
     model = app.state.model
     rule_res = analyze_password(payload.password, weak_set)
     ml_res = predict_strength(payload.password, MODEL_PATH, model=model)
+    breach_res = (
+        check_hibp_breach(payload.password)
+        if payload.check_breach
+        else {"checked": False, "breached": False, "breach_count": 0}
+    )
     return {
         "is_weak": rule_res["is_weak"],
         "score": rule_res["score"],
@@ -90,19 +101,31 @@ def analyze(payload: AnalyzeRequest) -> dict[str, object]:
         "ml_verdict": ml_res["label"],
         "ml_confidence": ml_res["confidence"],
         "ml_probabilities": ml_res["probabilities"],
+        "breach": breach_res,
     }
 
 
 @app.post("/api/generate")
 def generate(payload: GenerateRequest) -> dict[str, object]:
-    """Generate cryptographically strong passwords and compute entropy/crack time."""
-    passwords = generate_unique_passwords(count=payload.count, length=payload.length)
+    """Generate CSPRNG random keys or NIST-aligned memorable passphrases."""
+    if payload.mode == "passphrase":
+        seen: set[str] = set()
+        passwords: list[str] = []
+        while len(passwords) < payload.count:
+            candidate = generate_passphrase(word_count=payload.word_count)
+            if candidate not in seen:
+                seen.add(candidate)
+                passwords.append(candidate)
+    else:
+        passwords = generate_unique_passwords(count=payload.count, length=payload.length)
+
     items = []
     for pw in passwords:
         entropy_bits = calculate_shannon_entropy(pw)
         items.append(
             {
                 "password": pw,
+                "mode": payload.mode,
                 "length": len(pw),
                 "entropy_bits": entropy_bits,
                 "crack_time": estimate_crack_time(entropy_bits),

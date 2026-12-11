@@ -1,4 +1,4 @@
-"""Rule-based, entropy, and dictionary password analyzer (NIST SP 800-63B).
+"""Rule-based, entropy, leetspeak, and dictionary password analyzer (NIST SP 800-63B).
 
 Owner: Hassan Lodhi (BSE-25F-620)
 """
@@ -7,7 +7,8 @@ from collections import Counter
 import math
 from pathlib import Path
 
-KEYBOARD_WALKS = ("qwerty", "asdf", "zxcv", "qazwsx", "1qaz2wsx")
+KEYBOARD_WALKS = ("qwerty", "asdfgh", "zxcvbn", "qazwsx", "1qaz2wsx")
+LEET_MAP = str.maketrans({"@": "a", "0": "o", "1": "i", "!": "i", "3": "e", "$": "s"})
 ATTACK_SPEED_GPS = 1e10  # 10 billion offline guesses per second
 
 
@@ -17,7 +18,7 @@ def load_weak_passwords(filepath: Path | str) -> set[str]:
     Inputs:
         filepath: Path to the UTF-8 text file containing one password per line.
     Return value:
-        A set of lowercase and exact password strings for fast membership checks.
+        A set of normalized lowercase password strings for fast membership checks.
     """
     path = Path(filepath)
     if not path.is_file():
@@ -71,19 +72,20 @@ def estimate_crack_time(entropy_bits: float) -> str:
     return "Instant (< 1 second)"
 
 
-def _has_sequence(password: str, min_run: int = 4) -> bool:
-    """Check for ascending/descending character sequences or keyboard walks."""
+def _has_sequence(password: str, min_run: int = 4) -> tuple[bool, bool]:
+    """Return (has_keyboard_walk, has_sequential_chars) flags."""
     lower = password.lower()
-    if any(walk in lower for walk in KEYBOARD_WALKS):
-        return True
+    has_walk = any(walk in lower for walk in KEYBOARD_WALKS)
+    has_seq = False
     for idx in range(len(lower) - min_run + 1):
         segment = lower[idx : idx + min_run]
         if not segment.isalnum():
             continue
         diffs = [ord(segment[j + 1]) - ord(segment[j]) for j in range(min_run - 1)]
         if all(d == 1 for d in diffs) or all(d == -1 for d in diffs):
-            return True
-    return False
+            has_seq = True
+            break
+    return has_walk, has_seq
 
 
 def _has_repeated_chars(password: str, min_run: int = 3) -> bool:
@@ -95,7 +97,7 @@ def _has_repeated_chars(password: str, min_run: int = 3) -> bool:
 
 
 def analyze_password(password: str, weak_set: set[str]) -> dict[str, object]:
-    """Evaluate password strength using NIST rules, dictionary, and Shannon entropy.
+    """Evaluate password strength using NIST rules, leetspeak, dictionary, and entropy.
 
     Inputs:
         password: The password string to evaluate.
@@ -106,11 +108,22 @@ def analyze_password(password: str, weak_set: set[str]) -> dict[str, object]:
     reasons: list[str] = []
     score = 100
     entropy_bits = calculate_shannon_entropy(password)
-    in_dict = password in weak_set or password.lower() in weak_set
+    lower = password.lower()
+    in_dict = password in weak_set or lower in weak_set
+
+    leet_norm = lower.translate(LEET_MAP)
+    leet_stem = lower.rstrip("0123456789!@#$%^&*").translate(LEET_MAP)
+    in_leet = not in_dict and (
+        leet_norm in weak_set or (len(leet_stem) >= 4 and leet_stem in weak_set)
+    )
 
     if in_dict:
         reasons.append("Found in SecLists common weak-password dictionary")
         score -= 50
+    elif in_leet:
+        reasons.append("Matches weak dictionary password after leetspeak normalization")
+        score -= 45
+
     if len(password) < 8:
         reasons.append("Below NIST SP 800-63B minimum length (8 characters)")
         score -= 35
@@ -132,15 +145,19 @@ def analyze_password(password: str, weak_set: set[str]) -> dict[str, object]:
     if _has_repeated_chars(password):
         reasons.append("Contains 3+ repeated consecutive characters")
         score -= 15
-    if _has_sequence(password):
-        reasons.append("Contains sequential or keyboard-walk pattern")
+    has_walk, has_seq = _has_sequence(password)
+    if has_walk:
+        reasons.append("Contains predictable keyboard-walk pattern (e.g., qwerty, asdfgh)")
+        score -= 15
+    if has_seq:
+        reasons.append("Contains sequential character pattern (e.g., 1234, abcd)")
         score -= 15
     if entropy_bits < 40:
         reasons.append("Low Shannon entropy (< 40 bits)")
         score -= 15
 
     score = max(0, min(100, score))
-    is_weak = in_dict or len(password) < 8 or score < 60
+    is_weak = in_dict or in_leet or len(password) < 8 or score < 60
     return {
         "is_weak": is_weak,
         "score": score,
