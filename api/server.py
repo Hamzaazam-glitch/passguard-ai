@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import csv
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -24,7 +25,7 @@ from core.batch_processor import (
 )
 from core.breach_checker import check_hibp_breach
 from core.generator import generate_passphrase, generate_unique_passwords
-from core.ml_model import load_model, predict_strength, train_model
+from core.ml_model import fit_random_forest, load_model, predict_strength
 from core.red_team import simulate_red_team_attack
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -33,6 +34,8 @@ STRONG_PATH = BASE_DIR / DEFAULT_STRONG_PATH
 REPORT_PATH = BASE_DIR / DEFAULT_REPORT_PATH
 MODEL_PATH = BASE_DIR / DEFAULT_MODEL_PATH
 WEB_DIR = BASE_DIR / "web"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+TMP_MODEL_PATH = Path("/tmp/password_model.joblib")
 
 
 class AnalyzeRequest(BaseModel):
@@ -51,21 +54,42 @@ class GenerateRequest(BaseModel):
     word_count: int = Field(4, ge=3, le=8)
 
 
-@asynccontextmanager
-async def lifespan(application: FastAPI):
-    """Load SecLists weak dictionary and trained Random Forest model at startup."""
+def _ensure_loaded(application: FastAPI) -> None:
+    """Initialize weak dictionary and Random Forest model safely for local or serverless."""
+    if getattr(application.state, "initialized", False):
+        return
+
     weak_set = load_weak_passwords(WEAK_PATH)
-    if not MODEL_PATH.is_file():
-        if not WEAK_PATH.is_file():
-            raise RuntimeError(f"Weak password dataset missing: {WEAK_PATH}")
-        with open(WEAK_PATH, "r", encoding="utf-8", errors="replace") as file:
-            weak_list = [line.strip() for line in file if line.strip()]
-        train_model(weak_list, MODEL_PATH)
-    if not REPORT_PATH.is_file():
+    model = None
+    candidate_paths = [MODEL_PATH, TMP_MODEL_PATH] if IS_VERCEL else [MODEL_PATH]
+    for path in candidate_paths:
+        if path.is_file():
+            try:
+                model = load_model(path)
+                break
+            except Exception:
+                model = None
+
+    if model is None:
+        if WEAK_PATH.is_file():
+            with open(WEAK_PATH, "r", encoding="utf-8", errors="replace") as file:
+                weak_list = [line.strip() for line in file if line.strip()]
+        else:
+            weak_list = ["123456", "password", "qwerty", "admin", "letmein"]
+        model, _ = fit_random_forest(weak_list)
+
+    if not IS_VERCEL and not REPORT_PATH.is_file() and WEAK_PATH.is_file():
         run_batch_pipeline(WEAK_PATH, STRONG_PATH, REPORT_PATH, MODEL_PATH)
 
     application.state.weak_set = weak_set
-    application.state.model = load_model(MODEL_PATH)
+    application.state.model = model
+    application.state.initialized = True
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Load SecLists weak dictionary and trained Random Forest model at startup."""
+    _ensure_loaded(application)
     yield
 
 
@@ -75,19 +99,19 @@ app = FastAPI(title="PassGuard AI API", version="3.0.0", lifespan=lifespan)
 @app.get("/api/health")
 def health() -> dict[str, object]:
     """Return service health, loaded model status, and weak dataset count."""
-    weak_set: set[str] = getattr(app.state, "weak_set", set())
-    model = getattr(app.state, "model", None)
+    _ensure_loaded(app)
     return {
         "status": "ok",
         "version": "3.0.0",
-        "model_loaded": model is not None,
-        "dataset_size": len(weak_set),
+        "model_loaded": getattr(app.state, "model", None) is not None,
+        "dataset_size": len(getattr(app.state, "weak_set", set())),
     }
 
 
 @app.post("/api/analyze")
 def analyze(payload: AnalyzeRequest) -> dict[str, object]:
     """Analyze a password using rules, ML classifier, and optional HIBP k-Anonymity."""
+    _ensure_loaded(app)
     weak_set: set[str] = app.state.weak_set
     model = app.state.model
     rule_res = analyze_password(payload.password, weak_set)
@@ -113,8 +137,8 @@ def analyze(payload: AnalyzeRequest) -> dict[str, object]:
 @app.post("/api/redteam")
 def redteam(payload: RedTeamRequest) -> dict[str, object]:
     """Run defensive Hashcat mutation and RTX 4090 GPU crack-time simulation."""
-    weak_set: set[str] = app.state.weak_set
-    return simulate_red_team_attack(payload.password, weak_set)
+    _ensure_loaded(app)
+    return simulate_red_team_attack(payload.password, app.state.weak_set)
 
 
 @app.post("/api/generate")
@@ -161,4 +185,5 @@ def benchmark() -> dict[str, object]:
     return {"metrics": metrics}
 
 
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+if WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

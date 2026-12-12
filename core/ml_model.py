@@ -37,14 +37,13 @@ def extract_features(password: str) -> list[float]:
     return [length, uppercase_count, digit_count, symbol_count, shannon_entropy]
 
 
-def train_model(weak_passwords: list[str], model_path: Path | str) -> dict[str, object]:
-    """Train a RandomForestClassifier on balanced weak vs. generated strong passwords.
+def fit_random_forest(weak_passwords: list[str]) -> tuple[RandomForestClassifier, dict[str, object]]:
+    """Train a RandomForestClassifier in memory without touching the filesystem.
 
     Inputs:
-        weak_passwords: List of weak passwords (label 0).
-        model_path: Destination path to save the serialized joblib model.
+        weak_passwords: List of weak passwords (label 0, minimum 5 entries).
     Return value:
-        Dict with accuracy, train_size, test_size, classification_report, model_path.
+        Tuple of (trained RandomForestClassifier, metrics dict).
     """
     from .generator import generate_unique_passwords
 
@@ -68,18 +67,33 @@ def train_model(weak_passwords: list[str], model_path: Path | str) -> dict[str, 
     report = classification_report(
         y_test, predictions, target_names=["Weak", "Strong"], output_dict=True
     )
-
-    dest = Path(model_path)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, dest)
-
-    return {
+    metrics: dict[str, object] = {
         "accuracy": accuracy,
         "train_size": len(x_train),
         "test_size": len(x_test),
         "classification_report": report,
-        "model_path": str(dest),
     }
+    return model, metrics
+
+
+def train_model(weak_passwords: list[str], model_path: Path | str | None = None) -> dict[str, object]:
+    """Train a RandomForestClassifier and optionally save it to disk with joblib.
+
+    Inputs:
+        weak_passwords: List of weak passwords (label 0).
+        model_path: Optional destination path to save the serialized joblib model.
+    Return value:
+        Dict with accuracy, train_size, test_size, classification_report, model_path.
+    """
+    model, metrics = fit_random_forest(weak_passwords)
+    if model_path is not None:
+        dest = Path(model_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(model, dest)
+        metrics["model_path"] = str(dest)
+    else:
+        metrics["model_path"] = None
+    return metrics
 
 
 def load_model(model_path: Path | str) -> RandomForestClassifier:
