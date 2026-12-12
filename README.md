@@ -160,10 +160,6 @@ passguard-ai/
 
 ---
 
-## Team
+## Author
 
-Built for **BS Software Engineering — Information Security Lab**:
-
-- **Hassan Lodhi** (`BSE-25F-620`) — `core/analyzer.py`, `core/batch_processor.py`
-- **Muhammad Ibrahim** (`BSE-25F-619`) — `core/ml_model.py`
-- **Abdul Rehman** (`BSE-25F-644`) — `core/generator.py`, `main.py`
+- **Muhammad Hamza Azam** — Creator & Lead Developer (https://github.com/Hamzaazam-glitch)
