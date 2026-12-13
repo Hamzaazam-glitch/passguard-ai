@@ -1024,7 +1024,7 @@ code {
 /* Section 5: Architecture Pillars */
 .pillar-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -1036,6 +1036,7 @@ code {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .pillar-icon {
@@ -1130,13 +1131,13 @@ a:focus-visible,
 }
 
 @media (max-width: 980px) {
-  .studio-grid,
-  .pillar-grid {
+  .studio-grid {
     grid-template-columns: 1fr;
   }
 
   .telemetry-strip,
   .vault-summary,
+  .pillar-grid,
   .benchmark-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1152,6 +1153,7 @@ a:focus-visible,
   .telemetry-strip,
   .vault-summary,
   .rt-gpu-grid,
+  .pillar-grid,
   .benchmark-grid {
     grid-template-columns: 1fr;
   }
